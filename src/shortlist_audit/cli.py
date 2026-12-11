@@ -55,7 +55,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_abl.add_argument("--threshold", type=float, default=0.15, help="Pool similarity threshold (default: 0.15).")
     p_abl.add_argument("--floor", type=float, default=PRECISION_FLOOR, help="Pool precision floor (default: 0.02001).")
     p_abl.add_argument("--n-boot", type=int, default=10_000, help="Paired bootstrap resamples (default: 10000).")
-    p_abl.add_argument("--seed", type=int, default=42, help="Bootstrap random seed (default: 42).")
+    p_abl.add_argument("--seed", type=int, default=42, help="Random seed for bootstrap and placebo draws (default: 42).")
+    p_abl.add_argument("--placebo", type=int, default=0, help="Random same-size drops outside the family for a placebo check (default: 0).")
     p_abl.add_argument("--json", action="store_true", help="Print output as JSON.")
 
     return parser
@@ -101,6 +102,7 @@ def main(argv: list[str] | None = None) -> int:
             floor=args.floor,
             n_boot=args.n_boot,
             seed=args.seed,
+            n_placebo=args.placebo,
         )
         print(json.dumps(report.to_dict(), ensure_ascii=False, indent=2) if args.json else format_ablation(report))
         return 0

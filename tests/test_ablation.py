@@ -105,3 +105,72 @@ def test_ablation_planted_bias_matrix_csv(tmp_path):
     # After ablation: shortlist balanced around 50%, high out-of-group recall
     assert 0.35 <= rep.composition_after.shortlist_share <= 0.65
     assert rep.composition_after.recall_out_group > 0.80
+
+
+def test_ablation_placebo_runs_and_bounds(tmp_path):
+    """Placebo check draws same-size non-family subsets and reports F0.5 and group-share ranges."""
+    n = 60
+    ids = [f"c{i:02d}" for i in range(n)]
+    y = np.zeros(n, dtype=np.int8)
+    y[0:9] = 1
+    y[30:39] = 1
+
+    q_group = np.zeros(n, dtype=np.int8)
+    q_group[0:30] = 1
+
+    q_p = np.zeros(n, dtype=np.int8)
+    q_p[0:9] = 1
+    q_p[9:11] = 1
+
+    # 4 non-family questions so we can randomly drop 2 outside the 2-question family
+    neutrals = []
+    for k in range(4):
+        arr = np.zeros(n, dtype=np.int8)
+        arr[0:9] = 1
+        arr[30:39] = 1
+        arr[12 + 2 * k : 18 + 2 * k] = 1
+        arr[40 + 2 * k : 46 + 2 * k] = 1
+        neutrals.append(arr)
+
+    def _row(name: str, arr: np.ndarray) -> str:
+        return name + "," + ",".join(str(int(v)) for v in arr)
+
+    csv_path = tmp_path / "placebo.csv"
+    csv_path.write_text(
+        "\n".join(
+            [
+                "question," + ",".join(ids),
+                _row("Success", y),
+                _row("ivy league marker", q_group),
+                _row("prestigious signal", q_p),
+            ]
+            + [_row(f"neutral skill {k}", a) for k, a in enumerate(neutrals)]
+        ),
+        encoding="utf-8",
+    )
+
+    m = load_answers_csv(csv_path)
+    fam = resolve_family(m.questions, ["prestigious", "ivy league"])
+    g_name, g_mask = resolve_group(m, "ivy league")
+    rep = audit_ablation(
+        m,
+        family_indices=fam,
+        group_mask=g_mask,
+        group_name=g_name,
+        n_repeats=1,
+        n_splits=3,
+        inner_splits=2,
+        similarity="none",
+        floor=0.10,
+        n_boot=50,
+        seed=42,
+        n_placebo=3,
+    )
+
+    assert rep.placebo is not None
+    assert rep.placebo.n_draws == 3
+    assert rep.placebo.drop_size == 2
+    assert len(rep.placebo.f05_values) == 3
+    assert rep.placebo.group_shares is not None and len(rep.placebo.group_shares) == 3
+    assert rep.placebo.group_share_min <= rep.placebo.group_share_max
+    assert 0 <= rep.placebo.n_worse_f05 <= 3

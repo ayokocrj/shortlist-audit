@@ -64,12 +64,15 @@ def candidate_pool(
     p = prec[keep]
     removed: set[int] = set()
     if similarity in ("hamming", "jaccard"):
+        Kf = K.astype(np.float64)
+        both = Kf @ Kf.T
+        s = Kf.sum(1)
         if similarity == "hamming":
-            near = (K[:, None, :] != K[None, :, :]).sum(-1) / K.shape[1] < threshold
+            diff = np.rint(s[:, None] + s[None, :] - 2.0 * both).astype(np.int64)
+            near = (diff / K.shape[1]) < threshold
         else:
-            both = K @ K.T
-            either = K.sum(1)[:, None] + K.sum(1)[None, :] - both
-            near = both / either > threshold
+            either = s[:, None] + s[None, :] - both
+            near = (both / either) > threshold
         for i, j in zip(*np.triu_indices(len(keep), 1)):
             if near[i, j]:
                 removed.add(keep[i] if p[i] < p[j] else keep[j])
