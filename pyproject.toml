@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "shortlist-audit"
+version = "0.1.0"
+description = "CLI tool for auditing shortlists: group composition, threshold lock, and question-family ablation."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+dependencies = [
+    "numpy",
+    "pandas",
+    "scipy",
+    "scikit-learn",
+]
+
+[project.scripts]
+shortlist-audit = "shortlist_audit.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
